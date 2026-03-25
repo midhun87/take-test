@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proctorix | Deploying Infrastructure</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Three.js for 3D Background -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- GSAP for Premium Animations -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { 
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace']
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        },
+                        accent: {
+                            500: '#8b5cf6', // Violet
+                        }
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                        'soft': '0 20px 40px -15px rgba(0,0,0,0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Custom Cursor */
+        .cursor-dot, .cursor-outline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            z-index: 9999;
+            pointer-events: none;
+        }
+        .cursor-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #0ea5e9;
+        }
+        .cursor-outline {
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(14, 165, 233, 0.4);
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+        }
+        
+        /* 3D Canvas Container */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Typography Gradients */
+        .text-accent-glow {
+            background: linear-gradient(to right, #0ea5e9, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Subtle Light Noise Overlay */
+        .noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0.02;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Grid Background Pattern */
+        .bg-grid-pattern {
+            background-image: 
+                linear-gradient(to right, rgba(0,0,0,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Input Focus Ring */
+        .input-glow:focus-within {
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.1);
+            border-color: #0ea5e9;
+        }
+
+        /* Terminal Blink */
+        .cursor-blink {
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Encrypted Text Effect */
+        .encrypted-text {
+            filter: blur(4px);
+            user-select: none;
+            transition: filter 0.3s;
+        }
+        .locked-card:hover .encrypted-text {
+            filter: blur(2px); /* Slightly reveals on hover */
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-500/20 selection:text-brand-900 bg-grid-pattern relative">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot hidden md:block"></div>
+    <div class="cursor-outline hidden md:block"></div>
+
+    <!-- Noise Texture Overlay -->
+    <div class="noise"></div>
+
+    <!-- 3D WebGL Background -->
+    <div id="canvas-container" class="opacity-70"></div>
+
+    <!-- Soft glowing orbs -->
+    <div class="fixed top-0 left-1/4 w-96 h-96 bg-brand-500/10 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-[100px] pointer-events-none -z-10"></div>
+
+    <!-- Minimal Header -->
+    <header class="fixed top-0 left-0 w-full p-6 md:p-8 z-50 flex justify-between items-center transition-all duration-300" id="header">
+        <div class="flex items-center">
+            <img src="https://res.cloudinary.com/dzuxwvamy/image/upload/v1774461599/proctorix_w82lug.png" alt="Proctorix Logo" class="h-8 md:h-10 w-auto object-contain cursor-pointer" 
+                 onerror="this.src=''; this.alt='Proctorix'; this.className='text-2xl font-extrabold text-slate-900 tracking-tighter cursor-pointer';"
+                 onclick="window.scrollTo(0,0)">
+        </div>
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/80 backdrop-blur border border-slate-200 shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span class="text-[10px] md:text-xs font-bold font-mono tracking-wider text-slate-600 uppercase">System Offline</span>
+        </div>
+    </header>
+
+    <!-- Main Content wrapper -->
+    <div class="relative z-10 w-full flex flex-col items-center">
+
+        <!-- Hero Section -->
+        <main class="min-h-screen w-full flex flex-col items-center justify-center px-4 pt-32 pb-20 max-w-4xl mx-auto text-center">
+            <div class="content-reveal w-full">
+                <!-- Badge -->
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 border border-slate-200 mb-8 shadow-sm">
+                    <i data-lucide="cpu" class="w-4 h-4 text-brand-600"></i>
+                    <span class="text-xs font-bold tracking-widest text-slate-700 uppercase">Deployment in Progress</span>
+                </div>
+
+                <!-- Headline -->
+                <h1 class="text-5xl md:text-7xl lg:text-8xl font-extrabold text-slate-900 tracking-tight mb-6 leading-[1.1]">
+                    Architecting <br class="hidden md:block"/>
+                    <span class="text-accent-glow">integrity.</span>
+                </h1>
+
+                <!-- Subheadline -->
+                <p class="text-lg md:text-xl text-slate-600 mb-8 leading-relaxed font-medium max-w-2xl mx-auto">
+                    Our next-generation zero-trust assessment engine is currently provisioning. Core modules will activate shortly.
+                </p>
+
+                <!-- Countdown Timer -->
+                <div class="flex items-center justify-center gap-4 md:gap-8 mb-12">
+                    <div class="flex flex-col items-center w-16 md:w-24">
+                        <span id="t-days" class="text-3xl md:text-5xl font-mono font-bold text-slate-800">14</span>
+                        <span class="text-[9px] md:text-xs text-slate-400 uppercase tracking-[0.2em] mt-2 font-bold">Days</span>
+                    </div>
+                    <span class="text-2xl md:text-4xl font-mono text-slate-300 pb-5">:</span>
+                    <div class="flex flex-col items-center w-16 md:w-24">
+                        <span id="t-hours" class="text-3xl md:text-5xl font-mono font-bold text-slate-800">08</span>
+                        <span class="text-[9px] md:text-xs text-slate-400 uppercase tracking-[0.2em] mt-2 font-bold">Hours</span>
+                    </div>
+                    <span class="text-2xl md:text-4xl font-mono text-slate-300 pb-5">:</span>
+                    <div class="flex flex-col items-center w-16 md:w-24">
+                        <span id="t-mins" class="text-3xl md:text-5xl font-mono font-bold text-slate-800">45</span>
+                        <span class="text-[9px] md:text-xs text-slate-400 uppercase tracking-[0.2em] mt-2 font-bold">Mins</span>
+                    </div>
+                    <span class="text-2xl md:text-4xl font-mono text-slate-300 pb-5">:</span>
+                    <div class="flex flex-col items-center w-16 md:w-24">
+                        <span id="t-secs" class="text-3xl md:text-5xl font-mono font-bold text-brand-500">22</span>
+                        <span class="text-[9px] md:text-xs text-slate-400 uppercase tracking-[0.2em] mt-2 font-bold">Secs</span>
+                    </div>
+                </div>
+
+                <!-- Waitlist Form -->
+                <form onsubmit="event.preventDefault(); this.querySelector('button').innerHTML='<i data-lucide=\'check\'></i> Priority Access Secured'; this.querySelector('button').classList.add('bg-emerald-500', 'hover:bg-emerald-600', 'w-full'); lucide.createIcons(); setTimeout(() => { this.reset(); this.querySelector('button').innerHTML='Notify Me'; this.querySelector('button').classList.remove('bg-emerald-500', 'hover:bg-emerald-600', 'w-full'); }, 3000);" class="max-w-md mx-auto relative mb-16">
+                    <div class="relative flex items-center bg-white border border-slate-200 rounded-xl overflow-hidden input-glow transition-all shadow-md">
+                        <div class="pl-4 pr-2 text-slate-400">
+                            <i data-lucide="mail" class="w-5 h-5"></i>
+                        </div>
+                        <input type="email" required placeholder="Enter your work email..." class="w-full py-4 px-2 bg-transparent text-slate-900 font-medium placeholder:text-slate-400 focus:outline-none" />
+                        <div class="pr-2">
+                            <button type="submit" class="bg-slate-900 text-white px-6 py-2.5 rounded-lg text-sm font-bold hover:bg-brand-600 transition-all flex items-center justify-center gap-2 min-w-[120px]">
+                                Notify Me
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Boot Sequence Terminal -->
+                <div class="bg-white/60 backdrop-blur-xl border border-slate-200/60 rounded-xl p-5 max-w-xl mx-auto text-left shadow-glass hover:shadow-lg transition-shadow">
+                    <div class="flex items-center justify-between mb-4 border-b border-slate-200/50 pb-3">
+                        <div class="flex gap-2">
+                            <div class="w-3 h-3 rounded-full bg-red-400 shadow-inner"></div>
+                            <div class="w-3 h-3 rounded-full bg-amber-400 shadow-inner"></div>
+                            <div class="w-3 h-3 rounded-full bg-emerald-400 shadow-inner"></div>
+                        </div>
+                        <div class="text-[10px] font-bold font-mono text-slate-400 uppercase tracking-widest">Initialization Sequence</div>
+                    </div>
+                    <div class="font-mono text-xs md:text-sm text-slate-600 space-y-2 h-24 overflow-hidden relative">
+                        <!-- Gradient overlay to fade bottom text -->
+                        <div class="absolute bottom-0 left-0 w-full h-8 bg-gradient-to-t from-white/60 to-transparent z-10"></div>
+                        
+                        <div id="terminal-output" class="flex flex-col justify-end min-h-full">
+                            <!-- Content inserted via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Module Teaser Section -->
+        <section class="w-full max-w-6xl mx-auto py-32 px-4 border-t border-slate-200/50 relative">
+            <div class="text-center mb-16 gs-reveal">
+                <h2 class="text-xs font-bold font-mono tracking-widest text-brand-500 uppercase mb-3">System Architecture</h2>
+                <h3 class="text-3xl md:text-4xl font-extrabold text-slate-900">Modules pending initialization</h3>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Feature 1 -->
+                <div class="bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-2xl p-8 shadow-sm hover:shadow-md transition-all locked-card gs-reveal flex flex-col">
+                    <div class="flex justify-between items-start mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                            <i data-lucide="shield" class="w-6 h-6"></i>
+                        </div>
+                        <div class="px-2 py-1 rounded bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3 h-3"></i> ENCRYPTED
+                        </div>
+                    </div>
+                    <h4 class="text-xl font-bold text-slate-900 mb-3 tracking-tight">Kernel Lockdown</h4>
+                    <p class="text-slate-500 text-sm font-medium mb-6 encrypted-text">Advanced hypervisor detection and deep OS hooking to prevent virtual machines and unauthorized screen capture tools.</p>
+                    <div class="mt-auto h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-slate-400 w-1/4 rounded-full"></div>
+                    </div>
+                </div>
+
+                <!-- Feature 2 -->
+                <div class="bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-2xl p-8 shadow-sm hover:shadow-md transition-all locked-card gs-reveal flex flex-col md:translate-y-8">
+                    <div class="flex justify-between items-start mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                            <i data-lucide="scan-face" class="w-6 h-6"></i>
+                        </div>
+                        <div class="px-2 py-1 rounded bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3 h-3"></i> ENCRYPTED
+                        </div>
+                    </div>
+                    <h4 class="text-xl font-bold text-slate-900 mb-3 tracking-tight">Edge Biometrics</h4>
+                    <p class="text-slate-500 text-sm font-medium mb-6 encrypted-text">Continuous facial recognition and gaze tracking processed locally on the edge to ensure zero latency and maximum privacy.</p>
+                    <div class="mt-auto h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-slate-400 w-1/4 rounded-full"></div>
+                    </div>
+                </div>
+
+                <!-- Feature 3 -->
+                <div class="bg-white/60 backdrop-blur-md border border-slate-200/60 rounded-2xl p-8 shadow-sm hover:shadow-md transition-all locked-card gs-reveal flex flex-col">
+                    <div class="flex justify-between items-start mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400">
+                            <i data-lucide="activity" class="w-6 h-6"></i>
+                        </div>
+                        <div class="px-2 py-1 rounded bg-slate-100 border border-slate-200 text-[9px] font-mono font-bold text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3 h-3"></i> ENCRYPTED
+                        </div>
+                    </div>
+                    <h4 class="text-xl font-bold text-slate-900 mb-3 tracking-tight">Automated Audits</h4>
+                    <p class="text-slate-500 text-sm font-medium mb-6 encrypted-text">AI-generated precision audit trails that automatically flag and timestamp anomalies, reducing review time by up to 90%.</p>
+                    <div class="mt-auto h-1 w-full bg-slate-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-slate-400 w-1/4 rounded-full"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Minimal Footer -->
+    <footer class="w-full py-8 px-6 border-t border-slate-200/50 flex flex-col md:flex-row justify-between items-center gap-4 bg-white/30 backdrop-blur-md relative z-10">
+        <div class="flex items-center gap-3">
+            <img src="https://res.cloudinary.com/dzuxwvamy/image/upload/v1774461599/proctorix_w82lug.png" alt="Proctorix Logo" class="h-4 w-auto object-contain grayscale opacity-50">
+            <p class="text-xs text-slate-500 font-mono font-medium">&copy; 2026 Proctorix Systems Inc.</p>
+        </div>
+        <div class="flex gap-5">
+            <a href="#" class="text-slate-400 hover:text-brand-600 transition-colors flex items-center gap-2 text-xs font-bold tracking-wide"><i data-lucide="twitter" class="w-4 h-4"></i> TWITTER</a>
+            <a href="#" class="text-slate-400 hover:text-brand-600 transition-colors flex items-center gap-2 text-xs font-bold tracking-wide"><i data-lucide="linkedin" class="w-4 h-4"></i> LINKEDIN</a>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script>
+        // 1. Initialize Icons
+        lucide.createIcons();
+
+        // 2. Custom Cursor Logic
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorOutline = document.querySelector('.cursor-outline');
+        
+        window.addEventListener('mousemove', (e) => {
+            const posX = e.clientX;
+            const posY = e.clientY;
+            
+            cursorDot.style.left = `${posX}px`;
+            cursorDot.style.top = `${posY}px`;
+            
+            cursorOutline.animate({
+                left: `${posX}px`,
+                top: `${posY}px`
+            }, { duration: 150, fill: "forwards" });
+        });
+
+        document.querySelectorAll('a, button, input, .locked-card').forEach(el => {
+            el.addEventListener('mouseenter', () => {
+                cursorOutline.style.width = '60px';
+                cursorOutline.style.height = '60px';
+                cursorOutline.style.backgroundColor = 'rgba(14, 165, 233, 0.05)';
+            });
+            el.addEventListener('mouseleave', () => {
+                cursorOutline.style.width = '40px';
+                cursorOutline.style.height = '40px';
+                cursorOutline.style.backgroundColor = 'transparent';
+            });
+        });
+
+        // Glass Header on scroll
+        window.addEventListener('scroll', () => {
+            const header = document.getElementById('header');
+            if (window.scrollY > 20) {
+                header.classList.add('bg-white/80', 'backdrop-blur-md', 'border-b', 'border-slate-200/50');
+            } else {
+                header.classList.remove('bg-white/80', 'backdrop-blur-md', 'border-b', 'border-slate-200/50');
+            }
+        });
+
+        // 3. GSAP Entry Animation & Scroll Revels
+        gsap.registerPlugin(ScrollTrigger);
+
+        gsap.from(".content-reveal > *", {
+            y: 30,
+            opacity: 0,
+            duration: 0.8,
+            stagger: 0.15,
+            ease: "power3.out",
+            delay: 0.2
+        });
+
+        gsap.utils.toArray('.gs-reveal').forEach(function(elem) {
+            gsap.from(elem, {
+                scrollTrigger: {
+                    trigger: elem,
+                    start: "top 85%",
+                },
+                y: 40,
+                opacity: 0,
+                duration: 0.8,
+                ease: "power3.out"
+            });
+        });
+
+        // 4. Dynamic Countdown Timer
+        // Set target date to 14 days from initialization
+        const targetDate = new Date();
+        targetDate.setDate(targetDate.getDate() + 14);
+
+        const daysEl = document.getElementById('t-days');
+        const hoursEl = document.getElementById('t-hours');
+        const minsEl = document.getElementById('t-mins');
+        const secsEl = document.getElementById('t-secs');
+
+        function updateCountdown() {
+            const now = new Date();
+            const difference = targetDate - now;
+
+            if (difference <= 0) {
+                // Timer finished
+                return;
+            }
+
+            const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const mins = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+            const secs = Math.floor((difference % (1000 * 60)) / 1000);
+
+            daysEl.innerText = days.toString().padStart(2, '0');
+            hoursEl.innerText = hours.toString().padStart(2, '0');
+            minsEl.innerText = mins.toString().padStart(2, '0');
+            secsEl.innerText = secs.toString().padStart(2, '0');
+        }
+
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+
+        // 5. Terminal Boot Sequence Animation
+        const bootMessages = [
+            "allocating edge computing nodes...",
+            "[OK] nodes secured.",
+            "initializing biometric mesh...",
+            "calibrating neural recognition engine...",
+            "[OK] engine online.",
+            "securing data transport layer (AES-256)...",
+            "[OK] transport secure.",
+            "loading kernel lockdown protocols...",
+            "awaiting final deployment trigger..."
+        ];
+
+        const terminal = document.getElementById('terminal-output');
+        let msgIndex = 0;
+
+        function addTerminalLine(text, isAction = false) {
+            const line = document.createElement('div');
+            line.className = "flex gap-2 opacity-0 transform translate-y-2 transition-all duration-300";
+            
+            const prefix = document.createElement('span');
+            prefix.className = "text-brand-500 font-bold";
+            prefix.innerText = ">";
+            
+            const content = document.createElement('span');
+            content.className = isAction ? "text-slate-500" : "text-emerald-600 font-bold";
+            content.innerText = text;
+
+            line.appendChild(prefix);
+            line.appendChild(content);
+            terminal.appendChild(line);
+
+            // Animate in
+            setTimeout(() => {
+                line.classList.remove('opacity-0', 'translate-y-2');
+            }, 50);
+
+            // Keep only last 4 lines
+            if (terminal.children.length > 4) {
+                terminal.removeChild(terminal.firstChild);
+            }
+        }
+
+        function runBootSequence() {
+            if (msgIndex < bootMessages.length) {
+                const isAction = !bootMessages[msgIndex].startsWith("[OK]");
+                addTerminalLine(bootMessages[msgIndex], isAction);
+                
+                let delay = isAction ? Math.random() * 1500 + 500 : 400;
+                msgIndex++;
+                setTimeout(runBootSequence, delay);
+            } else {
+                // Add blinking cursor at the end
+                const cursorLine = document.createElement('div');
+                cursorLine.className = "flex gap-2 mt-1";
+                cursorLine.innerHTML = `<span class="text-brand-500 font-bold">></span><span class="w-2 h-4 bg-slate-400 cursor-blink inline-block"></span>`;
+                terminal.appendChild(cursorLine);
+            }
+        }
+
+        setTimeout(runBootSequence, 1500);
+
+        // 6. Three.js Light Mesh Network (Fixed background)
+        const initThreeJS = () => {
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0xf8fafc, 0.0015);
+            
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 200; 
+            
+            const posArray = new Float32Array(particlesCount * 3);
+            for(let i = 0; i < particlesCount * 3; i++) {
+                // Expand the mesh vertically to account for scrolling
+                posArray[i*3] = (Math.random() - 0.5) * 20;     // x
+                posArray[i*3+1] = (Math.random() - 0.5) * 30;   // y (taller)
+                posArray[i*3+2] = (Math.random() - 0.5) * 20;   // z
+            }
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.03,
+                color: 0x0ea5e9,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.NormalBlending
+            });
+            
+            const particlesMesh = new THREE.Points(particlesGeometry, material);
+            scene.add(particlesMesh);
+
+            camera.position.z = 4;
+            camera.position.y = 1;
+            camera.lookAt(0, 0, 0);
+
+            let mouseX = 0;
+            let mouseY = 0;
+            let targetX = 0;
+            let targetY = 0;
+
+            const windowHalfX = window.innerWidth / 2;
+            const windowHalfY = window.innerHeight / 2;
+
+            document.addEventListener('mousemove', (event) => {
+                mouseX = (event.clientX - windowHalfX) * 0.001;
+                // Add window.scrollY to account for scrolling
+                mouseY = ((event.clientY + window.scrollY * 0.2) - windowHalfY) * 0.001; 
+            });
+
+            // Parallax effect on scroll
+            window.addEventListener('scroll', () => {
+                 camera.position.y = 1 - (window.scrollY * 0.002);
+            });
+
+            const clock = new THREE.Clock();
+
+            const animate = () => {
+                requestAnimationFrame(animate);
+                const elapsedTime = clock.getElapsedTime();
+
+                targetX = mouseX * 0.5;
+                targetY = mouseY * 0.5;
+
+                // Smooth camera follow mouse
+                camera.position.x += (targetX - camera.position.x) * 0.05;
+                // Keep the Y position somewhat tied to scroll, but allow slight mouse influence
+                const targetCamY = 1 - (window.scrollY * 0.002) - targetY;
+                camera.position.y += (targetCamY - camera.position.y) * 0.05;
+                
+                camera.lookAt(0, camera.position.y - 1, 0);
+
+                particlesMesh.rotation.y = elapsedTime * 0.05;
+                particlesMesh.rotation.x = Math.sin(elapsedTime * 0.1) * 0.1;
+
+                const positions = particlesGeometry.attributes.position.array;
+                for(let i = 1; i < particlesCount * 3; i += 3) {
+                    positions[i] += Math.sin(elapsedTime + positions[i-1]) * 0.002;
+                }
+                particlesGeometry.attributes.position.needsUpdate = true;
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        setTimeout(initThreeJS, 100);
+
+    </script>
+</body>
+</html>
